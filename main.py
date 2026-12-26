@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sys
 import threading
+import os
 
 import config  # noqa: F401 - load local environment before runtime imports
 from config.settings import get_assistant_display_name
@@ -89,6 +90,33 @@ def configure_shutdown() -> None:
     set_application_shutdown_callback(request_jarvis_shutdown)
 
 
+def use_windhawk_ui() -> bool:
+    """Choose the native Windhawk island without removing the legacy pywebview UI.
+
+    Explicit command-line and UI-mode choices win over OLD_ISLAND.  An unknown
+    OLD_ISLAND value keeps the historical visible-window behavior.
+    """
+
+    if any(
+        argument in {"--no-window", "--headless", "--windhawk"}
+        for argument in sys.argv[1:]
+    ):
+        return True
+
+    mode = os.environ.get("JARVIS_UI_MODE", "").strip().lower()
+    if mode in {"windhawk", "headless", "no-window"}:
+        return True
+    if mode in {"pywebview", "webview", "desktop", "window"}:
+        return False
+
+    old_island = os.environ.get("OLD_ISLAND", "show").strip().lower()
+    if old_island in {"hide", "false", "0", "off", "no"}:
+        return True
+    if old_island in {"show", "true", "1", "on", "yes"}:
+        return False
+    return False
+
+
 def initialize_core_background() -> None:
     try:
         if _shutdown_event.is_set():
@@ -134,6 +162,11 @@ def main() -> int:
             print("[HUD] Event bridge failed to start.")
         configure_shutdown()
         start_voice_engine()
+
+        if use_windhawk_ui():
+            print("[BOOT] UI             : WINDHAWK NATIVE ISLAND (pywebview disabled)")
+            _shutdown_event.wait()
+            return 0
 
         from hud.desktop_window import run
         return int(run() or 0)

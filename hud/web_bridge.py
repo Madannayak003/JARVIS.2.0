@@ -311,6 +311,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from uuid import uuid4
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -450,6 +451,14 @@ class _BridgeHandler(
 
             return
 
+        if self.path == "/api/state":
+
+            self._json(
+                self.bridge.api_state_payload()
+            )
+
+            return
+
         if self.path == "/events":
 
             self._events()
@@ -468,6 +477,22 @@ class _BridgeHandler(
     # * ---------------------------------------------------------
 
     def do_POST(self) -> None:
+
+        if self.path == "/api/shutdown":
+            # Flush the acknowledgement before the callback tears down the
+            # bridge and native window. The callback itself remains delayed
+            # and runs on a daemon worker.
+            self._json({"ok": True})
+            self.bridge.request_shutdown()
+            return
+
+        if self.path in {
+            "/api/mic",
+            "/api/interrupt",
+            "/api/send",
+        }:
+            self._api_command()
+            return
 
         if self.path == "/action":
             try:
@@ -503,6 +528,23 @@ class _BridgeHandler(
             },
             404,
         )
+
+    def _api_command(self) -> None:
+        """Handle the small, local-only control surface used by Windhawk."""
+
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(max(0, length)) or b"{}"
+            payload = json.loads(raw)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            self._json({"ok": False, "error": "Invalid JSON payload."}, 400)
+            return
+
+        result = self.bridge.handle_api_command(self.path, payload)
+        # The native client treats the JSON `ok` field as the command result;
+        # keep the local control surface HTTP-successful even when JARVIS is
+        # currently disconnected, so callers can always consume the contract.
+        self._json(result, 200)
 
     # * ---------------------------------------------------------
     # * SERVER-SENT EVENTS
@@ -881,8 +923,16 @@ class HUDWebBridge:
 
             return
 
+        def delayed_shutdown() -> None:
+            # Let the HTTP handler flush its response before the process tears
+            # down the bridge and the native window.
+            # A short grace period lets local clients receive the complete
+            # response even when the callback immediately stops the server.
+            time.sleep(0.2)
+            callback()
+
         threading.Thread(
-            target=callback,
+            target=delayed_shutdown,
             name="jarvis-shutdown-request",
             daemon=True,
         ).start()
@@ -1128,6 +1178,96 @@ class HUDWebBridge:
             "last_update":
                 state.last_update,
         }
+
+    def api_state_payload(self) -> dict[str, Any]:
+        """Return the compact, stable contract consumed by the native island."""
+
+        state = hud.state
+        status = self._api_status(state)
+        microphone_enabled = False
+        running = False
+
+        # Import lazily: the bridge is imported before the Live agent starts and
+        # importing it here keeps startup/circular-import behavior unchanged.
+        try:
+            from voice.agent import agent_state
+
+            agent = agent_state()
+            running = bool(agent.get("running", False))
+            microphone_enabled = bool(agent.get("microphone_enabled", False))
+        except Exception:
+            pass
+
+        audio_level = state.system.get("audio_level", 0.0)
+        try:
+            audio_level = max(0.0, min(1.0, float(audio_level)))
+        except (TypeError, ValueError):
+            audio_level = 0.0
+
+        # Existing JARVIS does not expose raw VAD RMS through the HUD manager.
+        # Keep the contract numeric and useful without changing the audio path.
+        if not audio_level:
+            if state.speaking:
+                audio_level = 0.55
+            elif state.listening:
+                audio_level = 0.35
+
+        return {
+            "online": bool(self._server is not None),
+            "status": status,
+            "mic_enabled": microphone_enabled if running else False,
+            "last_response": str(state.last_response or ""),
+            "audio_level": round(audio_level, 3),
+        }
+
+    @staticmethod
+    def _api_status(state: Any) -> str:
+        raw = str(getattr(state, "status", "") or "").strip().upper()
+        if raw in {"LISTENING", "THINKING", "SPEAKING"}:
+            return raw
+        if bool(getattr(state, "executing", False)) or raw in {"EXECUTING", "WORKING"}:
+            return "WORKING"
+        if raw in {"INTERRUPTED", "RECONNECTING", "DISCONNECTED", "READY"}:
+            return raw
+        if raw in {"IDLE", "ONLINE", "CONNECTED"}:
+            return "READY"
+        return "READY"
+
+    def handle_api_command(self, path: str, payload: Any) -> dict[str, Any]:
+        """Dispatch API commands without changing the legacy /action route."""
+
+        if path == "/api/shutdown":
+            self.request_shutdown()
+            return {"ok": True}
+
+        try:
+            from voice.agent import (
+                interrupt_live_response,
+                send_agent_text,
+                toggle_microphone,
+            )
+        except Exception as error:
+            return {"ok": False, "error": f"Voice agent unavailable: {error}"}
+
+        try:
+            if path == "/api/mic":
+                toggle_microphone()
+                return self.api_state_payload()
+
+            if path == "/api/interrupt":
+                return {"ok": bool(interrupt_live_response())}
+
+            if path == "/api/send":
+                if not isinstance(payload, dict):
+                    return {"ok": False, "error": "Expected an object with a text field."}
+                text = str(payload.get("text", "")).strip()
+                if not text:
+                    return {"ok": False, "error": "Text must not be empty."}
+                return {"ok": bool(send_agent_text(text))}
+        except Exception as error:
+            return {"ok": False, "error": str(error)}
+
+        return {"ok": False, "error": "Unknown API command."}
 
 # * =============================================================
 # * GLOBAL BRIDGE
