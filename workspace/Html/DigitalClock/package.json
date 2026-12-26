@@ -1,0 +1,10 @@
+{
+  "name": "digital-clock",
+  "version": "1.0.0",
+  "description": "A digital clock using HTML, CSS, and JavaScript",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "parcel public/index.html"
+  },
+  "dependencies": {}
+}

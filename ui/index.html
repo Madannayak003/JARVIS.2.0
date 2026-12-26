@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>JARVIS AI Assistant</title>
+  <style>
+    :root { color-scheme: dark; font-family: "Segoe UI", Inter, sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background: transparent !important; }
+    body { display: grid; place-items: center; color: #edfaff; }
+    button, input { font: inherit; }
+    button, input { -webkit-app-region: no-drag; }
+    .shell { width: 100%; height: 100%; display: grid; place-items: center; background: transparent !important; }
+    .island {
+      width: 100%; height: 76px; padding: 13px 17px; overflow: hidden;
+      position: relative; display: flex; flex-direction: column; box-sizing: border-box; min-height: 0;
+      border: 1px solid rgba(164, 224, 255, .23); border-radius: 38px;
+      background: linear-gradient(145deg, rgba(8, 18, 29, .975), rgba(14, 17, 37, .965));
+      box-shadow: 0 18px 42px rgba(0, 0, 0, .42), 0 0 30px rgba(67, 202, 255, .14), inset 0 1px rgba(255,255,255,.12);
+      transition: width .24s cubic-bezier(.2,.8,.2,1), height .24s cubic-bezier(.2,.8,.2,1), border-radius .24s ease, box-shadow .24s ease;
+      cursor: pointer; user-select: none;
+    }
+    .island.expanded { width: 100%; height: 320px; border-radius: 25px; cursor: default; }
+    .topline { min-height: 48px; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: grab; }
+    .topline:active { cursor: grabbing; }
+    .identity, .controls, .input-row { display: flex; align-items: center; }
+    .identity { gap: 9px; min-width: 0; }
+    .wordmark { font-weight: 760; letter-spacing: .19em; font-size: 13px; }
+    .online { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: #4ae4c0; box-shadow: 0 0 13px #4ae4c0; }
+    .online.offline { background: #ff7184; box-shadow: 0 0 13px #ff7184; }
+    .online.reconnecting { background: #ffc76a; box-shadow: 0 0 13px #ffc76a; }
+    .status { color: rgba(222, 242, 249, .63); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+    .wave { display: flex; align-items: center; justify-content: flex-end; gap: 3px; width: 82px; height: 29px; }
+    .wave i { display: block; width: 3px; height: 10px; border-radius: 5px; background: linear-gradient(#a9f5ff,#6277ff); opacity: .78; animation: pulse 1.05s ease-in-out infinite alternate; animation-delay: calc(var(--n) * -70ms); }
+    .wave i:nth-child(2n) { height: 18px; } .wave i:nth-child(3n) { height: 13px; } .wave i:nth-child(5n) { height: 23px; }
+    .wave.quiet i { animation: none; transform: scaleY(.58); opacity: .42; }
+    .wave.thinking i { animation-duration: .62s; background: linear-gradient(#d4c2ff,#8e73ff); }
+    .wave.interrupted i { animation: none; transform: scaleY(.35); background: #ff98aa; }
+    @keyframes pulse { from { transform: scaleY(.55); } to { transform: scaleY(1.28); } }
+    .expanded-content { position: relative; display: none; width: 100%; min-width: 0; min-height: 0; flex: 1 1 auto; flex-direction: column; overflow: hidden; padding-top: 12px; opacity: 0; transform: translateY(-6px); transition: opacity 200ms cubic-bezier(.22,1,.36,1), transform 200ms cubic-bezier(.22,1,.36,1); }
+    .expanded .expanded-content { display: flex; opacity: 1; transform: translateY(0); }
+    .collapsing .expanded-content { opacity: 0; transform: translateY(-6px); }
+    .response { flex: 0 1 auto; min-height: 0; height: auto; overflow-y: auto; overflow-x: hidden; padding: 0 2px; margin: 10px 0; scrollbar-width: thin; scrollbar-color: rgba(164,224,255,.35) transparent; overflow-wrap: anywhere; word-break: break-word; color: rgba(234, 248, 255, .8); font-size: 12px; line-height: 1.38; }
+    .response::-webkit-scrollbar { width: 5px; }
+    .response::-webkit-scrollbar-thumb { border-radius: 5px; background: rgba(164,224,255,.35); }
+    .footer { display: flex; flex: 0 0 auto; flex-direction: column; gap: 10px; width: 100%; min-width: 0; padding-bottom: 10px; z-index: 3; }
+    .input-row { display: flex; flex: 0 0 auto; width: 100%; min-width: 0; gap: 8px; margin: 0; padding: 7px 8px 7px 13px; border: 1px solid rgba(255,255,255,.14); border-radius: 15px; background: rgba(0, 5, 13, .55); }
+    input { flex: 1; min-width: 0; border: 0; outline: 0; color: #f4fcff; background: transparent; font-size: 12px; }
+    input::placeholder { color: rgba(221, 242, 249, .4); }
+    .controls { position: static; z-index: 4; display: flex; flex: 0 0 auto; min-height: 28px; justify-content: flex-start; gap: 5px; margin: 0; flex-wrap: nowrap; }
+    .controls button, .send { flex: 0 0 auto; border: 0; border-radius: 10px; padding: 6px 9px; color: rgba(228, 247, 255, .73); background: transparent; cursor: pointer; font-size: 10px; letter-spacing: .08em; white-space: nowrap; }
+    .controls button:hover, .send:hover { color: #fff; background: rgba(120, 216, 255, .1); }
+    .controls .danger { color: #ff9eae; } .controls .accent { color: #8ceeff; }
+    .mic-on { color: #66f2d0 !important; }
+    .error { display: none; margin-top: 5px; color: #ff9eae; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .error.visible { display: block; }
+    @media (prefers-reduced-motion: reduce) { .island { transition: none; } .wave i { animation: none; } }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section id="island" class="island" aria-label="JARVIS AI Assistant">
+      <div class="topline pywebview-drag-region">
+        <div class="identity"><span id="online" class="online"></span><span class="wordmark">JARVIS</span><span id="status" class="status">READY</span></div>
+        <div id="wave" class="wave quiet" aria-hidden="true"></div>
+      </div>
+      <div class="expanded-content">
+        <div id="response" class="response">Ready when you are.</div>
+        <div class="footer">
+          <form id="command-form" class="input-row">
+            <input id="command" autocomplete="off" placeholder="Ask JARVIS anything…">
+            <button class="send accent" type="submit" aria-label="Send command">SEND</button>
+          </form>
+          <div class="controls">
+            <button id="mic" type="button">MIC ON</button>
+            <button id="interrupt" class="danger" type="button">INTERRUPT</button>
+            <button id="hide" type="button">HIDE</button>
+            <button id="exit" class="danger" type="button">EXIT</button>
+          </div>
+          <div id="error" class="error"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>
+    (() => {
+      const island = document.getElementById("island");
+      const status = document.getElementById("status");
+      const online = document.getElementById("online");
+      const wave = document.getElementById("wave");
+      const response = document.getElementById("response");
+      const error = document.getElementById("error");
+      const input = document.getElementById("command");
+      const mic = document.getElementById("mic");
+      wave.innerHTML = Array.from({length: 13}, (_, i) => `<i style="--n:${i}"></i>`).join("");
+      let expanded = false;
+      let connected = false;
+      let lastResponse = "";
+      let resizeInFlight = false;
+
+      const api = () => window.pywebview && window.pywebview.api;
+      const showError = (message) => { error.textContent = message || "Unavailable"; error.classList.toggle("visible", !!message); };
+      const setExpanded = async (value) => {
+        const next = Boolean(value);
+        if (resizeInFlight || next === expanded) return;
+        const previous = expanded;
+        resizeInFlight = true;
+        showError("");
+        try {
+          if (!next) {
+            // Fade the content before shrinking the native viewport.
+            island.classList.add("collapsing");
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            island.classList.remove("expanded");
+            island.classList.remove("collapsing");
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+          }
+          const bridge = api();
+          if (!bridge || !bridge.set_expanded || !(await bridge.set_expanded(next))) {
+            throw new Error("Native island resize was not accepted.");
+          }
+          expanded = next;
+          if (next) {
+            island.classList.add("expanded");
+            setTimeout(() => input.focus(), 80);
+          }
+        } catch (errorValue) {
+          expanded = previous;
+          island.classList.toggle("expanded", previous);
+          showError(errorValue && errorValue.message ? errorValue.message : "Could not resize the island.");
+        } finally {
+          resizeInFlight = false;
+        }
+      };
+      const topline = document.querySelector(".topline");
+      topline.addEventListener("click", () => setExpanded(!expanded));
+      island.addEventListener("click", (event) => { if (!expanded && event.target === island) setExpanded(true); });
+      document.addEventListener("keydown", (event) => { if (event.key === "Escape") setExpanded(false); });
+      document.getElementById("command-form").addEventListener("submit", async (event) => {
+        event.preventDefault(); event.stopPropagation();
+        const text = input.value.trim(); if (!text || !api()) return;
+        showError(""); const result = await api().send_text(text);
+        if (result && !result.ok) showError(result.error || "Could not send command."); else input.value = "";
+      });
+      mic.addEventListener("click", async (event) => { event.stopPropagation(); if (api()) updateAgentState(await api().microphone()); });
+      document.getElementById("interrupt").addEventListener("click", async (event) => { event.stopPropagation(); if (api()) await api().interrupt(); });
+      document.getElementById("hide").addEventListener("click", (event) => { event.stopPropagation(); if (api()) api().hide(); });
+      document.getElementById("exit").addEventListener("click", (event) => { event.stopPropagation(); if (api()) api().shutdown(); });
+
+      function updateAgentState(agent) {
+        if (!agent) return;
+        mic.textContent = agent.microphone_enabled === false ? "MIC OFF" : "MIC ON";
+        mic.classList.toggle("mic-on", agent.microphone_enabled !== false);
+      }
+      function update(state, eventName, eventData) {
+        const raw = String(state.status || "").toLowerCase();
+        let next = "READY";
+        if (raw === "listening" || state.listening) next = "LISTENING";
+        else if (raw === "thinking" || state.thinking) next = "THINKING";
+        else if (raw === "speaking" || state.speaking) next = "SPEAKING";
+        else if (raw === "executing" || state.executing) next = "WORKING";
+        else if (raw === "interrupted") next = "INTERRUPTED";
+        else if (raw === "reconnecting") next = "RECONNECTING";
+        else if (raw === "error" || state.error) next = "DISCONNECTED";
+        status.textContent = next;
+        online.classList.toggle("offline", next === "DISCONNECTED");
+        online.classList.toggle("reconnecting", next === "RECONNECTING");
+        wave.className = "wave " + (next === "READY" || next === "DISCONNECTED" ? "quiet" : next === "THINKING" ? "thinking" : next === "INTERRUPTED" ? "interrupted" : "");
+        if (state.last_response && state.last_response !== lastResponse) { lastResponse = state.last_response; response.textContent = lastResponse; }
+        if (eventName === "response" && eventData && eventData.text) { lastResponse = eventData.text; response.textContent = eventData.text; }
+        if (eventName === "error" && eventData && eventData.message) showError(eventData.message);
+        if (eventName === "command" && eventData && eventData.text) { response.textContent = eventData.text; showError(""); }
+      }
+      function consume(message) {
+        try { const payload = JSON.parse(message.data || "{}"); update(payload.state || payload, payload.name || "", payload.data || {}); }
+        catch (_) { /* the next state event remains authoritative */ }
+      }
+      function connect() {
+        if (connected) return;
+        try {
+          const source = new EventSource("http://127.0.0.1:8766/events");
+          connected = true;
+          source.addEventListener("state", consume); source.addEventListener("hud", consume);
+          source.onerror = () => { status.textContent = "RECONNECTING"; online.classList.remove("offline"); online.classList.add("reconnecting"); };
+        } catch (_) { status.textContent = "DISCONNECTED"; online.classList.add("offline"); }
+      }
+      window.addEventListener("pywebviewready", async () => { if (api()) updateAgentState(await api().state()); connect(); });
+      setTimeout(connect, 500);
+    })();
+  </script>
+</body>
+</html>

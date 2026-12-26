@@ -1,0 +1,16 @@
+import type { Metadata } from "next";
+import "./globals.css";
+import "./floating/floating.css";
+
+export const metadata: Metadata = {
+  title: "JARVIS ULTRA",
+  description: "JARVIS ULTRA assistant HUD",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}

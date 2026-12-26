@@ -1,0 +1,74 @@
+# JARVIS source repository hygiene
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+
+# Node / Next artifacts (the lightweight runtime does not need these)
+node_modules/
+.next/
+out/
+npm-debug.log*
+yarn-error.log*
+*.tsbuildinfo
+
+# Runtime logs, caches and local state
+*.log
+logs/
+data/logs/
+cache/
+tmp/
+temp/
+.cache/
+.spotify_cache
+data/
+voice/cache/
+ai/memory.db
+data/settings/
+data/chrome_profile/
+data/browser_profile/
+data/*.json
+!data/faces/
+!data/faces/.gitkeep
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+credentials.json
+token.json
+secrets.json
+
+# Model and generated media files
+*.pt
+*.pth
+*.onnx
+*.gguf
+*.bin
+*.safetensors
+models/
+generated/
+screenshots/
+recordings/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.bak
+*.tmp
+*.temp

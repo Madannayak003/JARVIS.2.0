@@ -1,0 +1,33 @@
+html:has(.floating-shell), html:has(.floating-shell) body { overflow: hidden; background: #071018; }
+.floating-shell { position: relative; box-sizing: border-box; width: 100vw; min-height: 100vh; padding: 18px 20px 14px; overflow: hidden; color: #eaf8ff; background: radial-gradient(circle at 16% 0%, rgba(0, 210, 255, .18), transparent 42%), radial-gradient(circle at 100% 100%, rgba(129, 82, 255, .16), transparent 48%), rgba(7, 16, 24, .94); font-family: Inter, "Segoe UI", sans-serif; }
+.floating-shell::before { content: ""; position: absolute; inset: 0; pointer-events: none; border: 1px solid rgba(137, 224, 255, .28); border-radius: 20px; box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 0 42px rgba(0, 203, 255, .12); }
+.floating-drag-region { position: absolute; inset: 0 0 auto; height: 22px; }
+.floating-header, .floating-identity, .floating-actions, .floating-input-row { display: flex; align-items: center; }
+.floating-header { justify-content: space-between; position: relative; z-index: 1; }
+.floating-identity { gap: 7px; font-size: 11px; letter-spacing: .16em; font-weight: 700; }
+.floating-status-dot { width: 7px; height: 7px; border-radius: 50%; background: #778899; }
+.floating-status-dot.is-online { background: #42e8c2; box-shadow: 0 0 12px #42e8c2; }
+.floating-status-dot.is-offline { background: #ff657c; box-shadow: 0 0 12px #ff657c; }
+.floating-badge, .floating-connection { color: #83dfff; font: 700 8px ui-monospace, monospace; letter-spacing: .16em; }
+.floating-badge { opacity: .62; }
+.floating-connection { color: rgba(226,245,255,.55); }
+.floating-activity { position: relative; z-index: 1; display: grid; grid-template-columns: 148px 1fr; align-items: center; gap: 15px; min-height: 72px; }
+.floating-waveform { display: flex; align-items: center; justify-content: center; gap: 3px; height: 46px; }
+.floating-waveform i { display: block; width: 3px; height: 16px; border-radius: 4px; background: linear-gradient(#9ff4ff, #6579ff); opacity: .58; animation: floating-pulse 1.2s ease-in-out infinite alternate; animation-delay: calc(var(--bar) * -70ms); }
+.floating-waveform i:nth-child(3n) { height: 26px; }.floating-waveform i:nth-child(3n + 1) { height: 12px; }.floating-waveform i:nth-child(5n) { height: 21px; }
+.floating-listening .floating-waveform i, .floating-speaking .floating-waveform i, .floating-thinking .floating-waveform i, .floating-working .floating-waveform i { opacity: 1; }
+@keyframes floating-pulse { from { transform: scaleY(.55); } to { transform: scaleY(1.25); } }
+.floating-state { font-size: 21px; line-height: 1; letter-spacing: .02em; font-weight: 500; }
+.floating-detail { max-width: 220px; margin-top: 7px; overflow: hidden; color: rgba(218,238,247,.55); font: 10px ui-monospace, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.floating-input-row { position: relative; z-index: 1; gap: 8px; padding: 6px 8px 6px 13px; border: 1px solid rgba(255,255,255,.13); border-radius: 12px; background: rgba(3, 10, 17, .56); }
+.floating-input-row input { flex: 1; min-width: 0; border: 0; outline: 0; color: #f6fcff; background: transparent; font: 12px Inter, sans-serif; }
+.floating-input-row input::placeholder { color: rgba(214,237,246,.38); }
+.floating-icon-button, .floating-send, .floating-actions button { border: 0; color: rgba(225,246,255,.7); cursor: pointer; background: transparent; font: 700 10px ui-monospace, monospace; letter-spacing: .08em; }
+.floating-icon-button { font-size: 16px; }
+.floating-icon-button.is-active { color: #69eaff; text-shadow: 0 0 12px #69eaff; }
+.floating-send { color: #8deaff; font-size: 20px; }
+.floating-send:disabled { opacity: .25; cursor: default; }
+.floating-actions { justify-content: space-between; position: relative; z-index: 1; padding-top: 9px; }
+.floating-actions button:hover { color: #fff; }
+.floating-error { max-width: 220px; overflow: hidden; color: #ff9eb0; font: 9px ui-monospace, monospace; text-overflow: ellipsis; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .floating-waveform i { animation: none; } }

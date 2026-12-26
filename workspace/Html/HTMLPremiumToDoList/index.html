@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AetherList — Premium Task Manager</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-layer-group"></i>
+                </div>
+                <h2>AetherList</h2>
+            </div>
+
+            <div class="user-profile">
+                <div class="avatar">
+                    <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80" alt="User Avatar">
+                    <span class="status-dot"></span>
+                </div>
+                <div class="user-info">
+                    <span class="greeting">Welcome back,</span>
+                    <h3 class="username">Sarah Jenkins</h3>
+                </div>
+            </div>
+
+            <nav class="nav-menu">
+                <a href="#" class="nav-item active" data-filter="all">
+                    <i class="fa-solid fa-house"></i>
+                    <span>All Tasks</span>
+                    <span class="badge" id="badge-all">0</span>
+                </a>
+                <a href="#" class="nav-item" data-filter="today">
+                    <i class="fa-solid fa-calendar-day"></i>
+                    <span>Due Today</span>
+                    <span class="badge" id="badge-today">0</span>
+                </a>
+                <a href="#" class="nav-item" data-filter="upcoming">
+                    <i class="fa-solid fa-calendar-week"></i>
+                    <span>Upcoming</span>
+                    <span class="badge" id="badge-upcoming">0</span>
+                </a>
+                <a href="#" class="nav-item" data-filter="important">
+                    <i class="fa-solid fa-star"></i>
+                    <span>Important</span>
+                    <span class="badge" id="badge-important">0</span>
+                </a>
+                <a href="#" class="nav-item" data-filter="completed">
+                    <i class="fa-solid fa-circle-check"></i>
+                    <span>Completed</span>
+                    <span class="badge" id="badge-completed">0</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="storage-card">
+                    <div class="storage-info">
+                        <span>Task Storage</span>
+                        <span id="storage-count">0/100</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="storage-progress"></div>
+                    </div>
+                </div>
+                <button class="theme-toggle" id="theme-toggle-btn">
+                    <i class="fa-solid fa-moon"></i>
+                    <span>Dark Mode</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Top Header -->
+            <header class="top-header">
+                <div class="header-search">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="search-input" placeholder="Search tasks, tags, or notes...">
+                </div>
+
+                <div class="header-actions">
+                    <button class="icon-btn" id="sound-toggle" title="Toggle Sound Effects">
+                        <i class="fa-solid fa-volume-high"></i>
+                    </button>
+                    <button class="icon-btn" id="notification-btn" title="Notifications">
+                        <i class="fa-solid fa-bell"></i>
+                        <span class="notification-dot"></span>
+                    </button>
+                    <button class="primary-btn" id="open-modal-btn">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>New Task</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Dashboard Banner / Overview -->
+            <section class="dashboard-banner">
+                <div class="banner-text">
+                    <h1 id="dynamic-greeting">Good day, Sarah ✨</h1>
+                    <p>You have <span id="pending-count-text">0 tasks</span> remaining on your agenda today.</p>
+                </div>
+                <div class="banner-stats">
+                    <div class="stat-card">
+                        <div class="stat-icon purple">
+                            <i class="fa-solid fa-list-check"></i>
+                        </div>
+                        <div class="stat-data">
+                            <h3 id="stat-total">0</h3>
+                            <span>Total Tasks</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon green">
+                            <i class="fa-solid fa-fire"></i>
+                        </div>
+                        <div class="stat-data">
+                            <h3 id="stat-streak">5</h3>
+                            <span>Day Streak</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon blue">
+                            <i class="fa-solid fa-chart-pie"></i>
+                        </div>
+                        <div class="stat-data">
+                            <h3 id="stat-rate">0%</h3>
+                            <span>Completion</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Task Controls & Filters -->
+            <section class="task-controls">
+                <div class="filter-pills">
+                    <button class="pill active" data-priority="all">All Priorities</button>
+                    <button class="pill" data-priority="high">🔥 High</button>
+                    <button class="pill" data-priority="medium">⚡ Medium</button>
+                    <button class="pill" data-priority="low">☕ Low</button>
+                </div>
+
+                <div class="control-actions">
+                    <div class="dropdown">
+                        <button class="dropdown-btn" id="sort-dropdown-btn">
+                            <i class="fa-solid fa-arrow-down-wide-short"></i>
+                            <span id="current-sort-label">Sort by Date</span>
+                            <i class="fa-solid fa-chevron-down"></i>
+                        </button>
+                        <div class="dropdown-menu" id="sort-menu">
+                            <div class="dropdown-item active" data-sort="date">Due Date</div>
+                            <div class="dropdown-item" data-sort="priority">Priority</div>
+                            <div class="dropdown-item" data-sort="title">Alphabetical</div>
+                        </div>
+                    </div>
+
+                    <button class="action-btn text-danger" id="clear-completed-btn">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>Clear Completed</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Task List Container -->
+            <section class="task-container">
+                <div class="task-list" id="task-list">
+                    <!-- Dynamic Task Items Will Render Here -->
+                </div>
+
+                <!-- Empty State -->
+                <div class="empty-state hidden" id="empty-state">
+                    <div class="empty-illustration">
+                        <i class="fa-solid fa-clipboard-check"></i>
+                    </div>
+                    <h3>No tasks found</h3>
+                    <p>You're all caught up! Enjoy your free time or create a new task to get started.</p>
+                    <button class="primary-btn" id="empty-create-btn">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Create Task</span>
+                    </button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Create / Edit Task Modal -->
+    <div class="modal-backdrop" id="task-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modal-title">Create New Task</h3>
+                <button class="close-btn" id="close-modal-btn">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="task-form">
+                <input type="hidden" id="task-id">
+                
+                <div class="form-group">
+                    <label for="task-title-input">Task Title <span class="required">*</span></label>
+                    <input type="text" id="task-title-input" placeholder="e.g., Redesign landing page UI" required autocomplete="off">
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="task-category-input">Category</label>
+                        <select id="task-category-input">
+                            <option value="Work">💼 Work</option>
+                            <option value="Personal">🏡 Personal</option>
+                            <option value="Health">💪 Health</option>
+                            <option value="Finance">💳 Finance</option>
+                            <option value="Study">📚 Study</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="task-priority-input">Priority</label>
+                        <select id="task-priority-input">
+                            <option value="high">🔥 High Priority</option>
+                            <option value="medium" selected>⚡ Medium Priority</option>
+                            <option value="low">☕ Low Priority</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="task-date-input">Due Date <span class="required">*</span></label>
+                        <input type="date" id="task-date-input" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="task-time-input">Due Time</label>
+                        <input type="time" id="task-time-input">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="task-desc-input">Description & Notes</label>
+                    <textarea id="task-desc-input" rows="3" placeholder="Add any details, links, or checklists..."></textarea>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="secondary-btn" id="cancel-modal-btn">Cancel</button>
+                    <button type="submit" class="primary-btn" id="save-task-btn">Save Task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Audio synthesizer for feedback (Web Audio API) -->
+    <script src="script.js"></script>
+</body>
+</html>
