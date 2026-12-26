@@ -5,87 +5,382 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>JARVIS AI Assistant</title>
   <style>
-    :root { color-scheme: dark; font-family: "Segoe UI", Inter, sans-serif; }
-    * { box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background: transparent !important; }
-    body { display: grid; place-items: center; color: #edfaff; }
-    button, input { font: inherit; }
-    button, input { -webkit-app-region: no-drag; }
-    .shell { width: 100%; height: 100%; display: grid; place-items: center; background: transparent !important; }
-    .island {
-      width: 100%; height: 76px; padding: 13px 17px; overflow: hidden;
-      position: relative; display: flex; flex-direction: column; box-sizing: border-box; min-height: 0;
-      border: 1px solid rgba(164, 224, 255, .23); border-radius: 38px;
-      background: linear-gradient(145deg, rgba(8, 18, 29, .975), rgba(14, 17, 37, .965));
-      box-shadow: 0 18px 42px rgba(0, 0, 0, .42), 0 0 30px rgba(67, 202, 255, .14), inset 0 1px rgba(255,255,255,.12);
-      transition: width .24s cubic-bezier(.2,.8,.2,1), height .24s cubic-bezier(.2,.8,.2,1), border-radius .24s ease, box-shadow .24s ease;
-      cursor: pointer; user-select: none;
+    :root {
+      color-scheme: dark;
+      font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+      --border: rgba(155, 215, 255, 0.22);
+      --border-strong: rgba(155, 215, 255, 0.30);
+      --text: #eef9ff;
+      --muted: rgba(210, 234, 248, 0.56);
+      --accent: #4fe3be;
+      --cyan: #8ceeff;
+      --danger: #ff92a6;
     }
-    .island.expanded { width: 100%; height: 320px; border-radius: 25px; cursor: default; }
-    .topline { min-height: 48px; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: grab; }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #0b1220;
+    }
+
+    body {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input {
+      font: inherit;
+      -webkit-app-region: no-drag;
+    }
+
+    .shell {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      background: #0b1220;
+    }
+
+    .island {
+      width: 100%;
+      height: 100%;
+      padding: 0 15px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 27px;
+      background: linear-gradient(160deg, #0b1322 0%, #0f172a 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .island.expanded {
+      border-radius: 22px;
+      border-color: var(--border-strong);
+      padding: 8px 15px 11px 15px;
+      cursor: default;
+    }
+
+    .topline {
+      height: 52px;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: grab;
+    }
+
+    .island.expanded .topline {
+      height: 38px;
+    }
+
     .topline:active { cursor: grabbing; }
-    .identity, .controls, .input-row { display: flex; align-items: center; }
-    .identity { gap: 9px; min-width: 0; }
-    .wordmark { font-weight: 760; letter-spacing: .19em; font-size: 13px; }
-    .online { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: #4ae4c0; box-shadow: 0 0 13px #4ae4c0; }
-    .online.offline { background: #ff7184; box-shadow: 0 0 13px #ff7184; }
-    .online.reconnecting { background: #ffc76a; box-shadow: 0 0 13px #ffc76a; }
-    .status { color: rgba(222, 242, 249, .63); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
-    .wave { display: flex; align-items: center; justify-content: flex-end; gap: 3px; width: 82px; height: 29px; }
-    .wave i { display: block; width: 3px; height: 10px; border-radius: 5px; background: linear-gradient(#a9f5ff,#6277ff); opacity: .78; animation: pulse 1.05s ease-in-out infinite alternate; animation-delay: calc(var(--n) * -70ms); }
-    .wave i:nth-child(2n) { height: 18px; } .wave i:nth-child(3n) { height: 13px; } .wave i:nth-child(5n) { height: 23px; }
-    .wave.quiet i { animation: none; transform: scaleY(.58); opacity: .42; }
-    .wave.thinking i { animation-duration: .62s; background: linear-gradient(#d4c2ff,#8e73ff); }
-    .wave.interrupted i { animation: none; transform: scaleY(.35); background: #ff98aa; }
-    @keyframes pulse { from { transform: scaleY(.55); } to { transform: scaleY(1.28); } }
-    .expanded-content { position: relative; display: none; width: 100%; min-width: 0; min-height: 0; flex: 1 1 auto; flex-direction: column; overflow: hidden; padding-top: 12px; opacity: 0; transform: translateY(-6px); transition: opacity 200ms cubic-bezier(.22,1,.36,1), transform 200ms cubic-bezier(.22,1,.36,1); }
-    .expanded .expanded-content { display: flex; opacity: 1; transform: translateY(0); }
-    .collapsing .expanded-content { opacity: 0; transform: translateY(-6px); }
-    .response { flex: 0 1 auto; min-height: 0; height: auto; overflow-y: auto; overflow-x: hidden; padding: 0 2px; margin: 10px 0; scrollbar-width: thin; scrollbar-color: rgba(164,224,255,.35) transparent; overflow-wrap: anywhere; word-break: break-word; color: rgba(234, 248, 255, .8); font-size: 12px; line-height: 1.38; }
-    .response::-webkit-scrollbar { width: 5px; }
-    .response::-webkit-scrollbar-thumb { border-radius: 5px; background: rgba(164,224,255,.35); }
-    .footer { display: flex; flex: 0 0 auto; flex-direction: column; gap: 10px; width: 100%; min-width: 0; padding-bottom: 10px; z-index: 3; }
-    .input-row { display: flex; flex: 0 0 auto; width: 100%; min-width: 0; gap: 8px; margin: 0; padding: 7px 8px 7px 13px; border: 1px solid rgba(255,255,255,.14); border-radius: 15px; background: rgba(0, 5, 13, .55); }
-    input { flex: 1; min-width: 0; border: 0; outline: 0; color: #f4fcff; background: transparent; font-size: 12px; }
-    input::placeholder { color: rgba(221, 242, 249, .4); }
-    .controls { position: static; z-index: 4; display: flex; flex: 0 0 auto; min-height: 28px; justify-content: flex-start; gap: 5px; margin: 0; flex-wrap: nowrap; }
-    .controls button, .send { flex: 0 0 auto; border: 0; border-radius: 10px; padding: 6px 9px; color: rgba(228, 247, 255, .73); background: transparent; cursor: pointer; font-size: 10px; letter-spacing: .08em; white-space: nowrap; }
-    .controls button:hover, .send:hover { color: #fff; background: rgba(120, 216, 255, .1); }
-    .controls .danger { color: #ff9eae; } .controls .accent { color: #8ceeff; }
-    .mic-on { color: #66f2d0 !important; }
-    .error { display: none; margin-top: 5px; color: #ff9eae; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .identity {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .online {
+      width: 8px;
+      height: 8px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 9px rgba(79, 227, 190, 0.85);
+      transition: background 160ms ease, box-shadow 160ms ease;
+    }
+
+    .online.offline {
+      background: #ff7184;
+      box-shadow: 0 0 9px rgba(255, 113, 132, 0.85);
+    }
+
+    .online.reconnecting {
+      background: #ffc76a;
+      box-shadow: 0 0 9px rgba(255, 199, 106, 0.85);
+    }
+
+    .wordmark {
+      font-weight: 700;
+      letter-spacing: 0.19em;
+      font-size: 12px;
+      color: #f4fbff;
+    }
+
+    .status {
+      color: var(--muted);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .wave {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 2.5px;
+      width: 66px;
+      height: 24px;
+      flex: 0 0 auto;
+    }
+
+    .wave i {
+      display: block;
+      width: 2.5px;
+      height: 8px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #a9f5ff, #6277ff);
+      opacity: 0.82;
+      animation: pulse 1.05s ease-in-out infinite alternate;
+      animation-delay: calc(var(--n) * -70ms);
+    }
+
+    .wave i:nth-child(2n) { height: 15px; }
+    .wave i:nth-child(3n) { height: 11px; }
+    .wave i:nth-child(5n) { height: 19px; }
+
+    .wave.quiet i {
+      animation: none;
+      transform: scaleY(0.55);
+      opacity: 0.38;
+    }
+
+    .wave.thinking i {
+      animation-duration: 0.6s;
+      background: linear-gradient(180deg, #dccbff, #8e73ff);
+    }
+
+    .wave.interrupted i {
+      animation: none;
+      transform: scaleY(0.32);
+      background: #ff98aa;
+    }
+
+    @keyframes pulse {
+      from { transform: scaleY(0.5); }
+      to { transform: scaleY(1.25); }
+    }
+
+    .expanded-content {
+      display: none;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      opacity: 0;
+      transform: translateY(-4px);
+      transition:
+        opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .island.expanded .expanded-content {
+      display: flex;
+    }
+
+    .island.content-visible .expanded-content {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .response {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 0 4px 0 1px;
+      color: rgba(235, 248, 255, 0.88);
+      font-size: 12px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(155, 215, 255, 0.3) transparent;
+    }
+
+    .response::-webkit-scrollbar { width: 4px; }
+    .response::-webkit-scrollbar-track { background: transparent; }
+    .response::-webkit-scrollbar-thumb {
+      border-radius: 4px;
+      background: rgba(155, 215, 255, 0.32);
+    }
+
+    .footer {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      min-width: 0;
+      gap: 8px;
+      padding: 5px 6px 5px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      background: rgba(3, 8, 18, 0.72);
+      transition: border-color 150ms ease, background 150ms ease;
+    }
+
+    .input-row:focus-within {
+      border-color: rgba(140, 238, 255, 0.42);
+      background: rgba(3, 8, 18, 0.9);
+    }
+
+    input {
+      flex: 1 1 auto;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      color: #f4fcff;
+      background: transparent;
+      font-size: 12px;
+    }
+
+    input::placeholder {
+      color: rgba(210, 234, 248, 0.38);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
+      min-height: 26px;
+    }
+
+    .controls-left,
+    .controls-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .controls button,
+    .send {
+      flex: 0 0 auto;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 4px 9px;
+      color: rgba(226, 245, 255, 0.76);
+      background: rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+      transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
+    }
+
+    .controls button:hover,
+    .send:hover {
+      color: #ffffff;
+      background: rgba(120, 216, 255, 0.14);
+      border-color: rgba(120, 216, 255, 0.24);
+    }
+
+    .send {
+      background: rgba(140, 238, 255, 0.12);
+      color: var(--cyan);
+      padding: 4px 11px;
+    }
+
+    .controls .danger { color: var(--danger); }
+    .controls .danger:hover {
+      color: #ffd0d8;
+      background: rgba(255, 113, 132, 0.15);
+      border-color: rgba(255, 113, 132, 0.28);
+    }
+
+    .mic-on {
+      color: #66f2d0 !important;
+      background: rgba(79, 227, 190, 0.12) !important;
+      border-color: rgba(79, 227, 190, 0.22) !important;
+    }
+
+    .error {
+      display: none;
+      color: var(--danger);
+      font-size: 9.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .error.visible { display: block; }
-    @media (prefers-reduced-motion: reduce) { .island { transition: none; } .wave i { animation: none; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .expanded-content, .wave i {
+        transition: none;
+        animation: none;
+      }
+    }
   </style>
 </head>
 <body>
   <main class="shell">
     <section id="island" class="island" aria-label="JARVIS AI Assistant">
       <div class="topline pywebview-drag-region">
-        <div class="identity"><span id="online" class="online"></span><span class="wordmark">JARVIS</span><span id="status" class="status">READY</span></div>
+        <div class="identity">
+          <span id="online" class="online"></span>
+          <span class="wordmark">JARVIS</span>
+          <span id="status" class="status">READY</span>
+        </div>
         <div id="wave" class="wave quiet" aria-hidden="true"></div>
       </div>
+
       <div class="expanded-content">
         <div id="response" class="response">Ready when you are.</div>
         <div class="footer">
           <form id="command-form" class="input-row">
             <input id="command" autocomplete="off" placeholder="Ask JARVIS anything…">
-            <button class="send accent" type="submit" aria-label="Send command">SEND</button>
+            <button class="send" type="submit" aria-label="Send command">SEND</button>
           </form>
           <div class="controls">
-            <button id="mic" type="button">MIC ON</button>
-            <button id="interrupt" class="danger" type="button">INTERRUPT</button>
-            <button id="hide" type="button">HIDE</button>
-            <button id="exit" class="danger" type="button">EXIT</button>
+            <div class="controls-left">
+              <button id="mic" type="button">MIC ON</button>
+              <button id="interrupt" class="danger" type="button">INTERRUPT</button>
+            </div>
+            <div class="controls-right">
+              <button id="hide" type="button">HIDE</button>
+              <button id="exit" class="danger" type="button">EXIT</button>
+            </div>
           </div>
           <div id="error" class="error"></div>
         </div>
       </div>
     </section>
   </main>
+
   <script>
     (() => {
       const island = document.getElementById("island");
+      const topline = document.querySelector(".topline");
       const status = document.getElementById("status");
       const online = document.getElementById("online");
       const wave = document.getElementById("wave");
@@ -93,66 +388,121 @@
       const error = document.getElementById("error");
       const input = document.getElementById("command");
       const mic = document.getElementById("mic");
-      wave.innerHTML = Array.from({length: 13}, (_, i) => `<i style="--n:${i}"></i>`).join("");
+
+      wave.innerHTML = Array.from({ length: 12 }, (_, i) => `<i style="--n:${i}"></i>`).join("");
+
       let expanded = false;
       let connected = false;
       let lastResponse = "";
       let resizeInFlight = false;
+      let dragStart = null;
+      let didDrag = false;
 
       const api = () => window.pywebview && window.pywebview.api;
-      const showError = (message) => { error.textContent = message || "Unavailable"; error.classList.toggle("visible", !!message); };
+      const showError = (message) => {
+        error.textContent = message || "Unavailable";
+        error.classList.toggle("visible", !!message);
+      };
+
       const setExpanded = async (value) => {
         const next = Boolean(value);
         if (resizeInFlight || next === expanded) return;
         const previous = expanded;
         resizeInFlight = true;
         showError("");
+
         try {
+          const bridge = api();
+          if (!bridge || !bridge.set_expanded) {
+            throw new Error("Native island resize API unavailable.");
+          }
+
           if (!next) {
-            // Fade the content before shrinking the native viewport.
-            island.classList.add("collapsing");
-            await new Promise((resolve) => setTimeout(resolve, 200));
+            island.classList.remove("content-visible");
+            await new Promise((resolve) => setTimeout(resolve, 140));
             island.classList.remove("expanded");
-            island.classList.remove("collapsing");
             await new Promise((resolve) => requestAnimationFrame(resolve));
           }
-          const bridge = api();
-          if (!bridge || !bridge.set_expanded || !(await bridge.set_expanded(next))) {
-            throw new Error("Native island resize was not accepted.");
-          }
+
+          const ok = await bridge.set_expanded(next);
+          if (!ok) throw new Error("Native island resize was not accepted.");
+
           expanded = next;
           if (next) {
             island.classList.add("expanded");
-            setTimeout(() => input.focus(), 80);
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => island.classList.add("content-visible"));
+            });
+            setTimeout(() => input.focus(), 110);
           }
-        } catch (errorValue) {
+        } catch (err) {
           expanded = previous;
           island.classList.toggle("expanded", previous);
-          showError(errorValue && errorValue.message ? errorValue.message : "Could not resize the island.");
+          island.classList.toggle("content-visible", previous);
+          showError(err && err.message ? err.message : "Could not resize the island.");
         } finally {
           resizeInFlight = false;
         }
       };
-      const topline = document.querySelector(".topline");
-      topline.addEventListener("click", () => setExpanded(!expanded));
-      island.addEventListener("click", (event) => { if (!expanded && event.target === island) setExpanded(true); });
-      document.addEventListener("keydown", (event) => { if (event.key === "Escape") setExpanded(false); });
-      document.getElementById("command-form").addEventListener("submit", async (event) => {
-        event.preventDefault(); event.stopPropagation();
-        const text = input.value.trim(); if (!text || !api()) return;
-        showError(""); const result = await api().send_text(text);
-        if (result && !result.ok) showError(result.error || "Could not send command."); else input.value = "";
+
+      topline.addEventListener("pointerdown", (e) => {
+        dragStart = { x: e.screenX, y: e.screenY };
+        didDrag = false;
       });
-      mic.addEventListener("click", async (event) => { event.stopPropagation(); if (api()) updateAgentState(await api().microphone()); });
-      document.getElementById("interrupt").addEventListener("click", async (event) => { event.stopPropagation(); if (api()) await api().interrupt(); });
-      document.getElementById("hide").addEventListener("click", (event) => { event.stopPropagation(); if (api()) api().hide(); });
-      document.getElementById("exit").addEventListener("click", (event) => { event.stopPropagation(); if (api()) api().shutdown(); });
+      topline.addEventListener("pointermove", (e) => {
+        if (!dragStart) return;
+        if (Math.hypot(e.screenX - dragStart.x, e.screenY - dragStart.y) > 5) {
+          didDrag = true;
+        }
+      });
+      topline.addEventListener("pointerup", () => { dragStart = null; });
+      topline.addEventListener("click", () => {
+        if (didDrag) { didDrag = false; return; }
+        setExpanded(!expanded);
+      });
+
+      island.addEventListener("click", (event) => {
+        if (!expanded && event.target === island) setExpanded(true);
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") setExpanded(false);
+      });
+
+      document.getElementById("command-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const text = input.value.trim();
+        if (!text || !api()) return;
+        showError("");
+        const result = await api().send_text(text);
+        if (result && !result.ok) showError(result.error || "Could not send command.");
+        else input.value = "";
+      });
+
+      mic.addEventListener("click", async (event) => {
+        event.stopPropagation();
+        if (api()) updateAgentState(await api().microphone());
+      });
+      document.getElementById("interrupt").addEventListener("click", async (event) => {
+        event.stopPropagation();
+        if (api()) await api().interrupt();
+      });
+      document.getElementById("hide").addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (api()) api().hide();
+      });
+      document.getElementById("exit").addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (api()) api().shutdown();
+      });
 
       function updateAgentState(agent) {
         if (!agent) return;
-        mic.textContent = agent.microphone_enabled === false ? "MIC OFF" : "MIC ON";
-        mic.classList.toggle("mic-on", agent.microphone_enabled !== false);
+        const enabled = agent.microphone_enabled !== false;
+        mic.textContent = enabled ? "MIC ON" : "MIC OFF";
+        mic.classList.toggle("mic-on", enabled);
       }
+
       function update(state, eventName, eventData) {
         const raw = String(state.status || "").toLowerCase();
         let next = "READY";
@@ -163,29 +513,66 @@
         else if (raw === "interrupted") next = "INTERRUPTED";
         else if (raw === "reconnecting") next = "RECONNECTING";
         else if (raw === "error" || state.error) next = "DISCONNECTED";
+
         status.textContent = next;
         online.classList.toggle("offline", next === "DISCONNECTED");
         online.classList.toggle("reconnecting", next === "RECONNECTING");
-        wave.className = "wave " + (next === "READY" || next === "DISCONNECTED" ? "quiet" : next === "THINKING" ? "thinking" : next === "INTERRUPTED" ? "interrupted" : "");
-        if (state.last_response && state.last_response !== lastResponse) { lastResponse = state.last_response; response.textContent = lastResponse; }
-        if (eventName === "response" && eventData && eventData.text) { lastResponse = eventData.text; response.textContent = eventData.text; }
-        if (eventName === "error" && eventData && eventData.message) showError(eventData.message);
-        if (eventName === "command" && eventData && eventData.text) { response.textContent = eventData.text; showError(""); }
+        wave.className = "wave " + (
+          next === "READY" || next === "DISCONNECTED"
+            ? "quiet"
+            : next === "THINKING"
+              ? "thinking"
+              : next === "INTERRUPTED"
+                ? "interrupted"
+                : ""
+        );
+
+        if (state.last_response && state.last_response !== lastResponse) {
+          lastResponse = state.last_response;
+          response.textContent = lastResponse;
+        }
+        if (eventName === "response" && eventData && eventData.text) {
+          lastResponse = eventData.text;
+          response.textContent = eventData.text;
+        }
+        if (eventName === "error" && eventData && eventData.message) {
+          showError(eventData.message);
+        }
+        if (eventName === "command" && eventData && eventData.text) {
+          response.textContent = eventData.text;
+          showError("");
+        }
       }
+
       function consume(message) {
-        try { const payload = JSON.parse(message.data || "{}"); update(payload.state || payload, payload.name || "", payload.data || {}); }
-        catch (_) { /* the next state event remains authoritative */ }
+        try {
+          const payload = JSON.parse(message.data || "{}");
+          update(payload.state || payload, payload.name || "", payload.data || {});
+        } catch (_) { /* next event remains authoritative */ }
       }
+
       function connect() {
         if (connected) return;
         try {
           const source = new EventSource("http://127.0.0.1:8766/events");
           connected = true;
-          source.addEventListener("state", consume); source.addEventListener("hud", consume);
-          source.onerror = () => { status.textContent = "RECONNECTING"; online.classList.remove("offline"); online.classList.add("reconnecting"); };
-        } catch (_) { status.textContent = "DISCONNECTED"; online.classList.add("offline"); }
+          source.addEventListener("state", consume);
+          source.addEventListener("hud", consume);
+          source.onerror = () => {
+            status.textContent = "RECONNECTING";
+            online.classList.remove("offline");
+            online.classList.add("reconnecting");
+          };
+        } catch (_) {
+          status.textContent = "DISCONNECTED";
+          online.classList.add("offline");
+        }
       }
-      window.addEventListener("pywebviewready", async () => { if (api()) updateAgentState(await api().state()); connect(); });
+
+      window.addEventListener("pywebviewready", async () => {
+        if (api()) updateAgentState(await api().state());
+        connect();
+      });
       setTimeout(connect, 500);
     })();
   </script>
