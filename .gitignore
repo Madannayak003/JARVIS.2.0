@@ -1,4 +1,6 @@
-# JARVIS source repository hygiene
+# ==========================================
+# JARVIS Repository Hygiene (.gitignore)
+# ==========================================
 
 # Python
 __pycache__/
@@ -16,7 +18,12 @@ dist/
 .coverage*
 htmlcov/
 
-# Node / Next artifacts (the lightweight runtime does not need these)
+# Tests (local only)
+tests/
+test_*.py
+*_test.py
+
+# Node / Next.js artifacts (hud/web)
 node_modules/
 .next/
 out/
@@ -24,56 +31,73 @@ npm-debug.log*
 yarn-error.log*
 *.tsbuildinfo
 
-# Runtime logs, caches and local state
-*.log
-logs/
-data/logs/
-cache/
-tmp/
-temp/
-.cache/
-.spotify_cache
-data/
-tests/
-voice/cache/
-ai/memory.db
-data/settings/
-data/chrome_profile/
-data/browser_profile/
-data/*.json
-!data/faces/
-!data/faces/.gitkeep
-
-# Secrets and local configuration
+# Secrets & local user settings
 .env
 .env.*
 !.env.example
 credentials.json
 token.json
+token.pickle
 secrets.json
-self_dev/fix_history.json
+*.pem
+*.key
+config/jarvis_settings.json
 
-# Model and generated media files
+# Runtime state, databases, caches & logs
+*.log
+*.jsonl
+logs/
+cache/
+tmp/
+temp/
+.cache/
+.spotify_cache
+voice/cache/
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+
+# Data directory (keep only data/faces/.gitkeep tracked)
+data/*
+!data/faces/
+data/faces/*
+!data/faces/.gitkeep
+
+# Self-developer runtime artifacts & backups
+self_dev/fix_history.json
+self_dev/error_log.jsonl
+self_dev/index_cache.json
+self_dev/pending_fix.json
+backups/
+bin/backup/
+bin/delete/
+*.bak
+*.backup
+*.tmp
+*.temp
+
+# Windhawk (track only the final mod file; ignore backups & scratch copies)
+windhawk/*
+!windhawk/dynamic-island-jarvis.wh.cpp
+
+# Generated / user workspace / large model & media outputs
+workspace/
+models/
+generated/
+screenshots/
+recordings/
 *.pt
 *.pth
 *.onnx
 *.gguf
 *.bin
 *.safetensors
-models/
-generated/
-screenshots/
-recordings/
-windhawk/
-backups/
-workspace/
 
-# IDE / OS
+# IDE & OS
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 desktop.ini
-*.bak
-*.tmp
-*.temp
