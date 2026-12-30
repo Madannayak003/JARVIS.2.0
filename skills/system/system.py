@@ -188,7 +188,9 @@ def system_action(data):
 
     Supported actions:
 
-        shutdown
+        shutdown (JARVIS application)
+        pc_shutdown (Windows PC)
+        pc_restart (Windows PC)
         restart
         sleep
         lock
@@ -202,7 +204,9 @@ def system_action(data):
 
         return False
 
-    action = data.get("action")
+    # Live capability dispatch injects ``action`` for reviewed zero-argument
+    # system capabilities. ``_action`` keeps older direct callers tolerant.
+    action = data.get("action", data.get("_action"))
 
     if not isinstance(action, str):
         print(
@@ -218,9 +222,16 @@ def system_action(data):
     # * JARVIS Application Shutdown
     # * =====================================================
 
-    if action == "terminate_jarvis":
+    # ``shutdown`` is the assistant-lifecycle action. Windows power-off has
+    # the explicit ``pc_shutdown`` name so spoken commands cannot collide.
+    if action in {"shutdown", "jarvis_shutdown", "assistant_shutdown", "terminate_jarvis"}:
 
         return _terminate_jarvis()
+
+    # Keep direct legacy callers working while routing new Live/voice actions
+    # through unambiguous names.
+    if action == "restart":
+        action = "pc_restart"
 
     # * -----------------------------------------------------
     # * Platform validation
@@ -247,21 +258,21 @@ def system_action(data):
     # * Shutdown
     # * =====================================================
 
-    if action == "shutdown":
+    if action == "pc_shutdown":
 
         if not confirmed:
 
             return _request_confirmation(
-                "shutdown",
+                "pc_shutdown",
                 "Are you sure you want to shut down your computer?",
             )
 
         pending = get_confirmation()
-        if not pending or pending.get("action") != "shutdown":
+        if not pending or pending.get("action") != "pc_shutdown":
             return {
                 "ok": False,
                 "status": "confirmation_required",
-                "action": "shutdown",
+                "action": "pc_shutdown",
                 "message": "Windows shutdown requires an explicit confirmation after the prompt.",
             }
 
@@ -273,12 +284,12 @@ def system_action(data):
     # * Restart
     # * =====================================================
 
-    if action == "restart":
+    if action == "pc_restart":
 
         if not confirmed:
 
             return _request_confirmation(
-                "restart",
+                "pc_restart",
                 "Are you sure you want to restart your computer?",
             )
 
@@ -329,12 +340,27 @@ def system_action(data):
 # * =========================================================
 
 register(
+    "shutdown",
+    system_action,
+)
+
+register(
+    "jarvis_shutdown",
+    system_action,
+)
+
+register(
     "terminate_jarvis",
     system_action,
 )
 
 register(
-    "shutdown",
+    "pc_shutdown",
+    system_action,
+)
+
+register(
+    "pc_restart",
     system_action,
 )
 

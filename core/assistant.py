@@ -768,15 +768,15 @@ def run():
         # * =====================================================
 
         if query.lower() in [
-
             "shutdown",
+            "shut down",
             "terminate",
             "go terminate",
             "power off",
-
         ]:
-
-            shutdown()
+            # Keep lifecycle power-off inside the normal dispatcher so the
+            # exact assistant-vs-PC shutdown split is preserved.
+            dispatch(query)
 
             continue
 

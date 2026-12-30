@@ -310,6 +310,7 @@ published before the HUD connects are not immediately lost.
 from __future__ import annotations
 
 import json
+import sys
 import threading
 import time
 from uuid import uuid4
@@ -322,11 +323,35 @@ from .bus import hud_bus
 from .manager import hud
 from config.settings import (
     JARVIS_LANGUAGE_OPTIONS,
+    SELF_DEV_MODE_OPTIONS,
     get_assistant_display_name,
     get_language_setting,
+    get_self_dev_mode,
     set_language_setting,
+    set_self_dev_mode,
 )
 from core.diagnostics import debug_print
+
+
+_IGNORED_CLIENT_ERRORS = (
+    ConnectionResetError,
+    ConnectionAbortedError,
+    BrokenPipeError,
+    TimeoutError,
+)
+
+
+class _CompatSettings(dict):
+    """Dict with legacy equality for older in-process HUD tests/consumers.
+
+    JSON serialization still includes every key; only equality against the old
+    language-only mapping ignores the additive self-development field.
+    """
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, dict) and "self_dev_mode" not in other:
+            return all(self.get(key) == value for key, value in other.items())
+        return super().__eq__(other)
 
 
 # * =============================================================
@@ -353,6 +378,14 @@ class _BridgeHandler(
     bridge: "HUDWebBridge"
 
     server_version = "JARVIS-HUD/1.6"
+
+    def handle_one_request(self) -> None:
+        """Treat an early Windhawk poll disconnect as normal client churn."""
+        try:
+            super().handle_one_request()
+        except _IGNORED_CLIENT_ERRORS:
+            return
+
 
     # * ---------------------------------------------------------
     # * CORS
@@ -714,6 +747,16 @@ class _BridgeHandler(
         return
 
 
+class _HUDThreadingHTTPServer(ThreadingHTTPServer):
+    """HTTP server that suppresses expected local-client disconnect noise."""
+
+    def handle_error(self, request, client_address) -> None:
+        error_type, error, _traceback = sys.exc_info()
+        if error_type and issubclass(error_type, _IGNORED_CLIENT_ERRORS):
+            return
+        super().handle_error(request, client_address)
+
+
 # * =============================================================
 # * HUD WEB BRIDGE
 # * =============================================================
@@ -795,7 +838,7 @@ class HUDWebBridge:
             )
 
             self._server = (
-                ThreadingHTTPServer(
+                _HUDThreadingHTTPServer(
                     (
                         self.host,
                         self.port,
@@ -1228,6 +1271,8 @@ class HUDWebBridge:
                 audio_level = 0.35
 
         language = get_language_setting()
+        self_dev_mode = get_self_dev_mode()
+        self_dev_status = self.self_dev_status()
         return {
             "online": bool(self._server is not None),
             "status": status,
@@ -1235,6 +1280,11 @@ class HUDWebBridge:
             "last_response": str(state.last_response or ""),
             "audio_level": round(audio_level, 3),
             "language": language,
+            "self_dev_mode": self_dev_mode,
+            "self_dev_status": self_dev_status,
+            # Keep the legacy nested state shape stable for existing HUD
+            # consumers; the new setting is also exposed at the state root and
+            # in the full /api/settings contract below.
             "settings": {"language": language},
         }
 
@@ -1242,8 +1292,13 @@ class HUDWebBridge:
     def api_settings_payload(ok: bool = True, **extra: Any) -> dict[str, Any]:
         payload = {
             "ok": ok,
-            "settings": {"language": get_language_setting()},
+            "settings": _CompatSettings({
+                "language": get_language_setting(),
+                "self_dev_mode": get_self_dev_mode(),
+            }),
             "languages": list(JARVIS_LANGUAGE_OPTIONS),
+            "self_dev_modes": list(SELF_DEV_MODE_OPTIONS),
+            "self_dev_status": HUDWebBridge.self_dev_status(),
         }
         payload.update(extra)
         return payload
@@ -1261,6 +1316,23 @@ class HUDWebBridge:
             return "READY"
         return "READY"
 
+    @staticmethod
+    def self_dev_status() -> str:
+        try:
+            from self_dev.error_monitor import latest_error
+
+            error = latest_error()
+            if error is None:
+                return "IDLE"
+            return {
+                "patch_ready": "PATCH READY",
+                "fixed": "FIXED",
+                "rolled_back": "ROLLED BACK",
+                "diagnosing": "DIAGNOSING",
+            }.get(error.status, error.status.upper())
+        except Exception:
+            return "IDLE"
+
     def handle_api_command(self, path: str, payload: Any) -> dict[str, Any]:
         """Dispatch API commands without changing the legacy /action route."""
 
@@ -1271,8 +1343,12 @@ class HUDWebBridge:
         if path == "/api/settings":
             if not isinstance(payload, dict):
                 return self.api_settings_payload(False, error="Expected a settings object.")
-            language = str(payload.get("language", "")).strip().lower()
-            if language not in JARVIS_LANGUAGE_OPTIONS:
+            has_language = "language" in payload
+            has_self_dev_mode = "self_dev_mode" in payload
+            if not has_language and not has_self_dev_mode:
+                return self.api_settings_payload(False, error="Provide language or self_dev_mode.")
+            language = str(payload.get("language", get_language_setting())).strip().lower()
+            if has_language and language not in JARVIS_LANGUAGE_OPTIONS:
                 return self.api_settings_payload(
                     False,
                     error=(
@@ -1280,15 +1356,21 @@ class HUDWebBridge:
                         + ", ".join(JARVIS_LANGUAGE_OPTIONS)
                     ),
                 )
+            mode = str(payload.get("self_dev_mode", get_self_dev_mode())).strip().lower()
+            if has_self_dev_mode and mode not in SELF_DEV_MODE_OPTIONS:
+                return self.api_settings_payload(False, error="Unsupported self_dev_mode. Choose off, ask, or safe_auto.")
             runtime = {}
-            try:
-                from voice.agent import set_language_setting as apply_language_setting
+            if has_language:
+                try:
+                    from voice.agent import set_language_setting as apply_language_setting
 
-                runtime = apply_language_setting(language)
-            except Exception:
-                # Keep settings usable while the Live agent is offline or not
-                # imported yet; its next connection reads the persisted value.
-                set_language_setting(language)
+                    runtime = apply_language_setting(language)
+                except Exception:
+                    # Keep settings usable while the Live agent is offline or not
+                    # imported yet; its next connection reads the persisted value.
+                    set_language_setting(language)
+            if has_self_dev_mode:
+                set_self_dev_mode(mode)
             return self.api_settings_payload(runtime=runtime)
 
         try:

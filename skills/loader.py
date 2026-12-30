@@ -12,6 +12,7 @@ Responsibilities:
 
 from importlib import import_module
 from core.diagnostics import debug_print
+from self_dev.error_monitor import install_error_hooks, record_skill_error
 
 
 # * =========================================================
@@ -68,6 +69,7 @@ SKILLS = [
     "android_control.android_control",
     "payments.payments",
     "phone_call.phone_call",
+    "system.self_developer",
 ]
 
 
@@ -128,6 +130,7 @@ def load_skill(skill):
             f"[SKILL LOADER ERROR] "
             f"{skill}: {e}"
         )
+        record_skill_error(skill, e)
 
         return False
 
@@ -148,6 +151,7 @@ def load_all():
 
     global _INITIALIZED
 
+    install_error_hooks()
     debug_print(
         "[SKILL LOADER] Starting..."
     )

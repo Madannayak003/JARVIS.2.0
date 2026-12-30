@@ -208,6 +208,25 @@ class BrainRouter:
                 handled=False,
             )
 
+        # JARVIS repair language belongs to the safe self-developer engine,
+        # even though generic words such as "fix" also appear in the external
+        # project developer vocabulary below.
+        from skills.system.self_developer import (
+            is_self_developer_request,
+            self_developer_action,
+            self_developer_operation,
+        )
+
+        if is_self_developer_request(command):
+            return BrainResult(
+                handled=True,
+                module="self_developer",
+                result=self_developer_action({
+                    "command": command,
+                    "sub_action": self_developer_operation(command),
+                }),
+            )
+
         # * --------------------------------------------------
         # * Developer detection
         # * --------------------------------------------------

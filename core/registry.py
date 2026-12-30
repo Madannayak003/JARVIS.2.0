@@ -21,6 +21,7 @@ from core.skill_categories import (
     get_category,
     list_categories,
 )
+from self_dev.error_monitor import record_skill_error, record_skill_failure
 
 
 # * =========================================================
@@ -254,7 +255,18 @@ def execute(action, data=None):
 
         try:
 
-            return handler(data)
+            result = handler(data)
+            if result is False or (
+                isinstance(result, dict)
+                and (result.get("ok") is False or result.get("status") == "failed")
+            ):
+                record_skill_failure(
+                    action,
+                    result,
+                    handler=handler,
+                    source_category=get_skill_category(action) or "uncategorized",
+                )
+            return result
 
         except Exception as e:
 
@@ -264,6 +276,7 @@ def execute(action, data=None):
             )
 
             print(e)
+            record_skill_error(action, e)
 
             return False
 

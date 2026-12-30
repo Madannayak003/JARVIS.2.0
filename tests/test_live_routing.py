@@ -27,11 +27,12 @@ class LiveRoutingRegressionTests(unittest.TestCase):
             self.assertIn(action, LIVE_CAPABILITY_SCHEMAS)
 
     def test_live_schemas_expose_distinct_system_controls(self):
-        for action in ("lock", "shutdown", "terminate_jarvis"):
+        for action in ("lock", "shutdown", "pc_shutdown", "pc_restart", "terminate_jarvis"):
             self.assertIn(action, LIVE_CAPABILITY_SCHEMAS)
 
         shutdown = LIVE_CAPABILITY_SCHEMAS["shutdown"]
-        self.assertEqual(shutdown["properties"]["confirmed"]["type"], "boolean")
+        self.assertEqual(shutdown["properties"], {})
+        self.assertEqual(LIVE_CAPABILITY_SCHEMAS["pc_shutdown"]["properties"]["confirmed"]["type"], "boolean")
         self.assertIn("close JARVIS", LIVE_CAPABILITY_SCHEMAS["terminate_jarvis"]["purpose"])
 
         self.assertIn("running_apps", LIVE_CAPABILITY_SCHEMAS)
@@ -41,18 +42,18 @@ class LiveRoutingRegressionTests(unittest.TestCase):
     def test_system_router_separates_windows_and_application_shutdown(self):
         self.assertEqual(system_route("lock my screen"), [{"action": "lock"}])
         self.assertEqual(system_route("lock this computer"), [{"action": "lock"}])
-        self.assertEqual(system_route("shut down my computer"), [{"action": "shutdown"}])
-        self.assertEqual(system_route("turn off windows"), [{"action": "shutdown"}])
-        self.assertEqual(system_route("shut yourself down"), [{"action": "terminate_jarvis"}])
-        self.assertEqual(system_route("close the jarvis application"), [{"action": "terminate_jarvis"}])
+        self.assertEqual(system_route("shut down my computer"), [{"action": "pc_shutdown"}])
+        self.assertEqual(system_route("turn off windows"), [{"action": "pc_shutdown"}])
+        self.assertEqual(system_route("shut yourself down"), [{"action": "shutdown"}])
+        self.assertEqual(system_route("close the jarvis application"), [{"action": "shutdown"}])
         self.assertEqual(system_route("running apps"), [{"action": "running_apps"}])
         self.assertEqual(system_route("list running applications"), [{"action": "running_apps"}])
 
     def test_shutdown_confirmation_argument_is_boolean(self):
-        payload, error = _validate_structured_parameters("shutdown", {"confirmed": True})
-        self.assertEqual(payload, {"confirmed": True})
+        payload, error = _validate_structured_parameters("pc_shutdown", {"confirmed": True})
+        self.assertEqual(payload, {"confirmed": True, "action": "pc_shutdown"})
         self.assertIsNone(error)
-        payload, error = _validate_structured_parameters("shutdown", {"confirmed": "yes"})
+        payload, error = _validate_structured_parameters("pc_shutdown", {"confirmed": "yes"})
         self.assertIsNone(payload)
         self.assertEqual(error["status"], "invalid_arguments")
 

@@ -24,6 +24,7 @@ _ASSISTANT_SETTINGS_FILE = (
 AI_PROVIDER_OPTIONS = ("GEMINI",)
 HUD_MODE_OPTIONS = ("ultron", "apex")
 JARVIS_LANGUAGE_OPTIONS = ("auto", "english", "kannada", "hindi", "telugu", "tamil")
+SELF_DEV_MODE_OPTIONS = ("off", "ask", "safe_auto")
 
 # Gemini Live is the primary conversational runtime.  Keep this identifier
 # authoritative and deliberately non-overridable: changing the main Live
@@ -113,6 +114,25 @@ def set_language_setting(language: str) -> str:
         raise ValueError(f"Unsupported JARVIS language: {language}")
     settings = _read_persisted_settings()
     settings["language"] = normalized
+    _write_persisted_settings(settings)
+    return normalized
+
+
+def get_self_dev_mode() -> str:
+    """Return the safety mode for the self-development engine."""
+
+    value = str(_read_persisted_settings().get("self_dev_mode", "ask")).strip().lower()
+    return value if value in SELF_DEV_MODE_OPTIONS else "ask"
+
+
+def set_self_dev_mode(mode: str) -> str:
+    """Persist one of the explicitly supported self-development modes."""
+
+    normalized = str(mode).strip().lower()
+    if normalized not in SELF_DEV_MODE_OPTIONS:
+        raise ValueError(f"Unsupported self-development mode: {mode}")
+    settings = _read_persisted_settings()
+    settings["self_dev_mode"] = normalized
     _write_persisted_settings(settings)
     return normalized
 

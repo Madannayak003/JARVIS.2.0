@@ -10,7 +10,31 @@ SYSTEM = {
     # * ---------------------------------------------------------
 
     "shutdown": {
-        "action": "terminate_jarvis"
+        "action": "shutdown"
+    },
+
+    "shut down": {
+        "action": "shutdown"
+    },
+
+    "shutdown jarvis": {
+        "action": "shutdown"
+    },
+
+    "shut down jarvis": {
+        "action": "shutdown"
+    },
+
+    "exit": {
+        "action": "shutdown"
+    },
+
+    "quit": {
+        "action": "shutdown"
+    },
+
+    "stop jarvis": {
+        "action": "shutdown"
     },
 
     "terminate": {
@@ -36,10 +60,6 @@ SYSTEM = {
     # * ---------------------------------------------------------
     # * SYSTEM ACTIONS
     # * ---------------------------------------------------------
-
-    "restart": {
-        "action": "restart"
-    },
 
     "sleep": {
         "action": "sleep"
@@ -185,16 +205,18 @@ def system_route(command):
         for alias in get_assistant_aliases()
     }
     if command in assistant_shutdown_commands:
-        return [{"action": "terminate_jarvis"}]
+        return [{"action": "shutdown"}]
 
     if command in {
+        "shutdown jarvis",
+        "shut down jarvis",
         "shut yourself down",
         "shut down yourself",
         "close the jarvis application",
         "exit the jarvis application",
         "quit the jarvis application",
     }:
-        return [{"action": "terminate_jarvis"}]
+        return [{"action": "shutdown"}]
 
     # * ---------- Windows Running Applications ----------
 
@@ -220,6 +242,8 @@ def system_route(command):
         "lock my screen",
         "lock this computer",
         "lock this pc",
+        "lock my pc",
+        "lock my laptop",
     ]:
         return [{"action": "lock"}]
 
@@ -232,29 +256,46 @@ def system_route(command):
         "turn off my computer",
         "power off my computer",
         "shutdown pc",
+        "shutdown my pc",
         "shutdown system",
         "shut down computer",
         "shut down system",
         "power off computer",
         "power off system",
+        "turn off my pc",
+        "power off my pc",
+        "shutdown my laptop",
+        "shut down my laptop",
+        "turn off my laptop",
+        "power off laptop",
     ]:
-        return [{"action": "shutdown"}]
+        return [{"action": "pc_shutdown"}]
 
     # * ---------- Restart ----------
 
     if command in [
-        "restart",
+        "restart my pc",
         "restart computer",
+        "restart the computer",
         "restart pc",
+        "reboot computer",
+        "reboot my pc",
+        "restart my laptop",
+        "reboot my laptop",
     ]:
-        return [{"action": "restart"}]
+        return [{"action": "pc_restart"}]
 
     # * ---------- Sleep ----------
 
     if command in [
-        "sleep",
+        "sleep my pc",
         "sleep computer",
+        "sleep the computer",
         "sleep pc",
+        "put computer to sleep",
+        "put my computer to sleep",
+        "sleep my laptop",
+        "put my laptop to sleep",
     ]:
         return [{"action": "sleep"}]
     

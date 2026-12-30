@@ -355,6 +355,7 @@ LIVE_CAPABILITY_SCHEMAS: dict[str, dict[str, Any]] = {
     "battery": {
         "purpose": "Report current battery percentage and charging state.",
         "properties": {},
+        "inject_action": True,
         "expected_result": "A real battery status response or a reported failure.",
     },
     "android_check_device": {"purpose": "Check the selected Android device connection.", "properties": {}, "expected_result": "The actual ADB connection state."},
@@ -378,6 +379,7 @@ LIVE_CAPABILITY_SCHEMAS: dict[str, dict[str, Any]] = {
     "taskmanager": {
         "purpose": "Report current Windows CPU, memory, and disk usage through the existing Windows task-manager skill. This is not an Android capability.",
         "properties": {},
+        "inject_action": True,
         "expected_result": "A real system-usage response or a reported failure.",
     },
     "running_apps": {
@@ -393,26 +395,51 @@ LIVE_CAPABILITY_SCHEMAS: dict[str, dict[str, Any]] = {
             "Use for 'lock my screen', 'lock this computer', or 'lock the PC'."
         ),
         "properties": {},
+        "inject_action": True,
         "expected_result": "Confirmed Windows workstation lock or an honest failure/unavailable result.",
     },
     "shutdown": {
         "purpose": (
-            "Shut down the Windows computer, not the JARVIS application. Use "
-            "for 'shut down my computer', 'turn off Windows', or 'power off "
-            "the PC'. This is disruptive and requires explicit confirmation "
-            "after JARVIS asks the user. Never use for 'shut yourself down' "
-            "or 'close JARVIS'."
+            "Close the JARVIS application only through its normal lifecycle "
+            "callback. Use for 'shutdown', 'shut down', 'exit', or 'close "
+            "JARVIS'. Never use for turning off Windows; use pc_shutdown for "
+            "explicit PC power-off wording."
+        ),
+        "properties": {
+        },
+        "inject_action": True,
+        "expected_result": "Confirmed JARVIS application shutdown or an honest failure.",
+    },
+    "pc_shutdown": {
+        "purpose": (
+            "Shut down the Windows computer only when the user explicitly says "
+            "PC, computer, laptop, Windows, system, or power off. This is "
+            "disruptive and requires explicit confirmation. Never use for "
+            "closing JARVIS."
         ),
         "properties": {
             "confirmed": {
                 "type": "boolean",
-                "description": (
-                    "Only true after the user explicitly confirms a prior "
-                    "JARVIS shutdown prompt; omit or use false for the first request."
-                ),
+                "description": "Only true after an explicit confirmation prompt.",
             },
         },
-        "expected_result": "Confirmed Windows shutdown, a confirmation request, or an honest failure/unavailable result.",
+        "inject_action": True,
+        "expected_result": "Confirmed Windows shutdown, a confirmation request, or an honest failure.",
+    },
+    "pc_restart": {
+        "purpose": (
+            "Restart the Windows computer only when the user explicitly says "
+            "PC, computer, laptop, Windows, or system. Requires explicit "
+            "confirmation before execution."
+        ),
+        "properties": {
+            "confirmed": {
+                "type": "boolean",
+                "description": "Only true after an explicit confirmation prompt.",
+            },
+        },
+        "inject_action": True,
+        "expected_result": "Confirmed Windows restart, a confirmation request, or an honest failure.",
     },
     "terminate_jarvis": {
         "purpose": (
@@ -421,6 +448,7 @@ LIVE_CAPABILITY_SCHEMAS: dict[str, dict[str, Any]] = {
             "'exit JARVIS', or 'quit JARVIS'. Never use for turning off Windows."
         ),
         "properties": {},
+        "inject_action": True,
         "expected_result": "Confirmed application shutdown request or an honest failure.",
     },
     "time": {
@@ -635,6 +663,7 @@ LIVE_CAPABILITY_SCHEMAS: dict[str, dict[str, Any]] = {
                 "description": "Exact volume percentage.",
             },
         },
+        "inject_action": True,
         "expected_result": "A reported volume operation result or failure.",
     },
     "brightness": {
@@ -652,6 +681,7 @@ LIVE_CAPABILITY_SCHEMAS: dict[str, dict[str, Any]] = {
                 "description": "Exact brightness percentage.",
             },
         },
+        "inject_action": True,
         "expected_result": "A reported brightness operation result or failure.",
     },
     "wifi_on": {
@@ -965,8 +995,11 @@ def build_live_memory_tool() -> dict:
                     "Use recall for personal facts, preferences, projects, and "
                     "decisions; remember only when the user explicitly asks to "
                     "save durable information; forget only one explicitly named "
-                    "memory. The result is authoritative: do not answer from "
-                    "guesswork when recall returns no match."
+                    "memory. This tool is NEVER for JARVIS source code, project "
+                    "health, skill diagnostics, runtime errors, or bug fixes; "
+                    "use system.self_developer for those. The result is "
+                    "authoritative: do not answer from guesswork when recall "
+                    "returns no match."
                 ),
                 "parameters": {
                     "type": "object",
@@ -1445,6 +1478,20 @@ def _emit_live_diagnostic(
             fields["exception_type"] = _safe_diagnostic_name(type(exception).__name__)
         if volume_reading is not None:
             fields["volume_endpoint_percent"] = volume_reading
+        if isinstance(result, Mapping) and (
+            result.get("ok") is False or result.get("status") == "failed"
+        ):
+            try:
+                from self_dev.error_monitor import record_skill_failure
+
+                record_skill_failure(
+                    action,
+                    result,
+                    source_category="live_capability",
+                )
+            except Exception:
+                # Failure capture must never interfere with Live execution.
+                pass
         debug_print("[LIVE DIAGNOSTIC]", fields)
     except Exception:
         # Diagnostics must never interfere with a Live tool or session.
