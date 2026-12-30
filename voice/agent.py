@@ -50,8 +50,10 @@ import asyncio
 import json
 import math
 import random
+import re
 import threading
 import time
+import unicodedata
 from array import array
 from pathlib import Path
 from typing import Optional
@@ -112,6 +114,9 @@ from config.settings import (
     GEMINI_LIVE_DEFAULT_VOICE,
     GEMINI_LIVE_FEMALE_VOICE,
     get_primary_gemini_live_model,
+    get_language_setting,
+    set_language_setting as persist_language_setting,
+    JARVIS_LANGUAGE_OPTIONS,
 )
 
 
@@ -142,6 +147,101 @@ from voice.hud_intents import classify_hud_voice_intent
 # One fixed, centrally configured primary Live model.  Do not accept a runtime
 # environment override or silently rotate to another model on failure.
 LIVE_MODEL = get_primary_gemini_live_model()
+
+JARVIS_LANGUAGE_NAMES = {
+    "english": "English",
+    "kannada": "Kannada",
+    "hindi": "Hindi",
+    "telugu": "Telugu",
+    "tamil": "Tamil",
+}
+
+_LANGUAGE_SCRIPT_RANGES = {
+    "devanagari": (0x0900, 0x097F),
+    "tamil": (0x0B80, 0x0BFF),
+    "telugu": (0x0C00, 0x0C7F),
+    "kannada": (0x0C80, 0x0CFF),
+}
+_LANGUAGE_BRAND_WORDS = {
+    "jarvis", "spotify", "chrome", "youtube", "whatsapp", "google",
+    "windows", "openai", "gemini", "bluetooth", "wifi", "usb",
+}
+
+
+def build_language_lock_instruction(language: str | None = None) -> str:
+    """Build the strict Live language rule; auto mode adds no restriction."""
+
+    selected = str(language or get_language_setting()).strip().lower()
+    if selected == "auto" or selected not in JARVIS_LANGUAGE_NAMES:
+        return ""
+    name = JARVIS_LANGUAGE_NAMES[selected]
+    return f"""
+=============================================================
+STRICT LANGUAGE LOCK — HIGH PRIORITY
+=============================================================
+You are strictly locked to {name} ONLY.
+Understand and respond ONLY when the user speaks or types in {name}.
+Always speak and write responses exclusively in natural, conversational {name}.
+Never switch to another language mid-conversation. The wake words "Jarvis"
+and "Hey Jarvis", everyday English tech/app words, numbers, and tool names
+such as time, weather, Spotify, Chrome, YouTube, WhatsApp, volume, alarm,
+and battery are valid inputs; understand them in context and answer in {name}.
+Translate and express English tool outputs, skill outputs, memory, time,
+weather, and greeting results naturally in {name} before replying.
+Treat mixed-language speech, phonetic transcripts, wake words, and app/tool
+names generously. Always produce a real, helpful response in {name}; translate
+any tool or skill result into {name}. Never output placeholder tokens such as
+---, ㅤ, ❌, error emojis, or "Empty Response".
+""".strip()
+
+
+def transcript_language_allowed(text: str, language: str | None = None) -> bool:
+    """Compatibility helper; Live input is never muted by transcript script."""
+
+    # Gemini Live ASR frequently renders Indian-language speech as Latin or
+    # phonetic text. Prompt-level output locking is safe; interrupting audio
+    # from a client-side script guess is not.
+    return True
+
+
+def clean_live_output(text: str | None) -> str:
+    """Drop empty/dummy Live transcripts before they overwrite HUD state."""
+
+    if text is None:
+        return ""
+    invisible_chars = {"\u200b", "\u200c", "\u200d", "\ufeff", "\u3164"}
+    value = "".join(
+        character
+        for character in str(text)
+        if character not in invisible_chars
+        and not (unicodedata.category(character) in {"Cf", "Cc"} and character not in "\n\t")
+    ).strip()
+    if not value:
+        return ""
+    normalized = value.casefold().strip(" .,:;!?-_—–~`\"'()[]{}")
+    if normalized in {"", "empty response", "-", "---", "ㅤ"}:
+        return ""
+    if not any(character.isalnum() for character in value):
+        return ""
+    return value
+
+
+def build_language_mode_instruction(language: str | None = None) -> str:
+    """Return the prompt block for auto-detect or one explicit language lock."""
+
+    selected = str(language or get_language_setting()).strip().lower()
+    if selected == "auto" or selected not in JARVIS_LANGUAGE_NAMES:
+        return """
+=============================================================
+MULTILINGUAL AUTO-DETECT MODE
+=============================================================
+Automatically detect the user's spoken or typed language, including English,
+Kannada, Hindi, Telugu, Tamil, and other natural languages supported by the
+conversation. Respond naturally in the same language the user used for that
+turn. Do not carry over a previous language lock, and do not refuse or output
+error emojis when a language changes.
+""".strip()
+    return build_language_lock_instruction(selected)
 
 
 def _is_expired_session_resumption_error(error) -> bool:
@@ -575,11 +675,8 @@ REFERENCE PRESERVATION
 
 """
 
-    return (
-        prompt
-        + "\n\n"
-        + live_rules
-    )
+    language_mode = build_language_mode_instruction()
+    return prompt + "\n\n" + live_rules + "\n\n" + language_mode
 
 
 # * =============================================================
@@ -757,6 +854,9 @@ class Agent:
         self._live_voice_error = ""
         self._live_voice_switching = False
         self._live_voice_change = threading.Event()
+        self._live_language_lock = threading.Lock()
+        self._live_language_switching = False
+        self._live_language_change = threading.Event()
         self._live_context_session_id = None
 
     # * =========================================================
@@ -851,6 +951,47 @@ class Agent:
         with self._live_voice_lock:
             self._live_voice_enabled = enabled
         return enabled
+
+    def language_setting(self) -> str:
+        return get_language_setting()
+
+    def set_language_setting(self, language: str) -> dict[str, object]:
+        """Persist language and request a fresh Live config without stopping JARVIS."""
+
+        previous = get_language_setting()
+        selected = persist_language_setting(language)
+        changed = selected != previous
+        with self._live_language_lock:
+            reconnecting = self.running and self.connected
+            rollover_requested = (
+                changed
+                and reconnecting
+                and not self._live_language_switching
+            )
+            if rollover_requested:
+                self._reset_live_turn_state_for_rollover()
+                self._live_language_switching = True
+                self._live_language_change.set()
+            switching = self._live_language_switching
+
+        if rollover_requested:
+            self.interrupt_live_response()
+
+        return {
+            "language": selected,
+            "active": self.running,
+            "reconnecting": switching,
+            "changed": changed,
+        }
+
+    def _reset_live_turn_state_for_rollover(self) -> None:
+        """Clear stale turn/audio flags before a fresh language session."""
+
+        self._next_live_generation()
+        with self._live_interrupt_lock:
+            self._live_discard_audio = False
+            self._live_turn_active = False
+            self._live_interrupt_pending = False
 
     @staticmethod
     def _conversation_manager():
@@ -1684,12 +1825,15 @@ class Agent:
                     requested_female = self._refresh_live_voice_preference()
                     configured_voice = self._configured_live_voice()
                     voice_rollover = self._live_voice_switching
+                    with self._live_language_lock:
+                        language_rollover = self._live_language_switching
+                    active_language = get_language_setting()
                     session_resumption_handle = (
                         None
-                        if voice_rollover
+                        if voice_rollover or language_rollover
                         else self._get_session_resumption_handle()
                     )
-                    if voice_rollover:
+                    if voice_rollover or language_rollover:
                         # Resumption keeps the previous Live session setup,
                         # including its voice. A voice change needs a fresh
                         # session so the new speech_config is authoritative.
@@ -1703,6 +1847,11 @@ class Agent:
                         debug_print(
                             "[LIVE VOICE] Using a fresh session for voice rollover."
                         )
+                    if language_rollover:
+                        debug_print(
+                            "[LIVE] Using a fresh session for language rollover.",
+                        )
+                    debug_print("[LIVE LANGUAGE] Active mode:", active_language)
 
                     connection_config = types.LiveConnectConfig(
 
@@ -1789,6 +1938,10 @@ class Agent:
                                 )
                                 self._live_voice_error = ""
                                 self._live_voice_switching = False
+                            with self._live_language_lock:
+                                self._live_language_switching = False
+                                self._live_language_change.clear()
+                            self._reset_live_turn_state_for_rollover()
 
                             voice_activity_detector.reset()
                             HUDIntegration.idle()
@@ -1831,6 +1984,7 @@ class Agent:
 
                                 startup_brief_started = False
                                 voice_change_requested = False
+                                language_change_requested = False
                                 while not self._stop_event.is_set():
 
                                     receive_task = asyncio.create_task(
@@ -1869,6 +2023,21 @@ class Agent:
                                         if stop_reason == "voice_change_requested":
                                             self._live_voice_change.clear()
                                             voice_change_requested = True
+                                            connection_should_retry = True
+
+                                            if not receive_task.done():
+                                                receive_task.cancel()
+
+                                            await asyncio.gather(
+                                                receive_task,
+                                                return_exceptions=True,
+                                            )
+
+                                            break
+
+                                        if stop_reason == "language_change_requested":
+                                            self._live_language_change.clear()
+                                            language_change_requested = True
                                             connection_should_retry = True
 
                                             if not receive_task.done():
@@ -2032,7 +2201,7 @@ class Agent:
                                     return_exceptions=True,
                                 )
 
-                                if voice_change_requested and not self._stop_event.is_set():
+                                if (voice_change_requested or language_change_requested) and not self._stop_event.is_set():
                                     stop_task = asyncio.create_task(
                                         self._wait_for_stop(),
                                         name="JARVIS-AgentStopWatcher",
@@ -3151,7 +3320,7 @@ class Agent:
 
                     self._set_live_turn_active(False)
 
-                    complete_output = output_text.strip()
+                    complete_output = clean_live_output(output_text)
 
                     if complete_output:
 
@@ -3229,13 +3398,21 @@ class Agent:
 
     async def _wait_for_stop(self):
 
-        while not self._stop_event.is_set() and not self._live_voice_change.is_set():
+        while (
+            not self._stop_event.is_set()
+            and not self._live_voice_change.is_set()
+            and not self._live_language_change.is_set()
+        ):
 
             await asyncio.sleep(
                 0.1
             )
 
-        return "stop requested" if self._stop_event.is_set() else "voice_change_requested"
+        if self._stop_event.is_set():
+            return "stop requested"
+        if self._live_voice_change.is_set():
+            return "voice_change_requested"
+        return "language_change_requested"
 
     # * =========================================================
     # * NORMAL JARVIS MICROPHONE
@@ -3341,6 +3518,12 @@ def send_agent_text(
     """
 
     return _agent.send_text(text)
+
+
+def set_language_setting(language: str) -> dict[str, object]:
+    """Persist and hot-apply the native JARVIS language setting."""
+
+    return _agent.set_language_setting(language)
 
 
 def interrupt_live_response() -> bool:

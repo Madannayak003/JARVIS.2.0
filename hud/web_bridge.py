@@ -320,7 +320,12 @@ from typing import Any
 
 from .bus import hud_bus
 from .manager import hud
-from config.settings import get_assistant_display_name
+from config.settings import (
+    JARVIS_LANGUAGE_OPTIONS,
+    get_assistant_display_name,
+    get_language_setting,
+    set_language_setting,
+)
 from core.diagnostics import debug_print
 
 
@@ -385,23 +390,28 @@ class _BridgeHandler(
             ensure_ascii=False,
         ).encode("utf-8")
 
-        self.send_response(status)
+        try:
+            self.send_response(status)
 
-        self._cors()
+            self._cors()
 
-        self.send_header(
-            "Content-Type",
-            "application/json; charset=utf-8",
-        )
+            self.send_header(
+                "Content-Type",
+                "application/json; charset=utf-8",
+            )
 
-        self.send_header(
-            "Content-Length",
-            str(len(body)),
-        )
+            self.send_header(
+                "Content-Length",
+                str(len(body)),
+            )
 
-        self.end_headers()
-
-        self.wfile.write(body)
+            self.end_headers()
+            self.wfile.write(body)
+            self.wfile.flush()
+        except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError, OSError):
+            # Windhawk may abandon a short localhost poll while the bridge or
+            # process is starting. A dropped client is not an application error.
+            return
 
     # * ---------------------------------------------------------
     # * OPTIONS
@@ -459,6 +469,10 @@ class _BridgeHandler(
 
             return
 
+        if self.path == "/api/settings":
+            self._json(self.bridge.api_settings_payload())
+            return
+
         if self.path == "/events":
 
             self._events()
@@ -490,6 +504,7 @@ class _BridgeHandler(
             "/api/mic",
             "/api/interrupt",
             "/api/send",
+            "/api/settings",
         }:
             self._api_command()
             return
@@ -1212,13 +1227,26 @@ class HUDWebBridge:
             elif state.listening:
                 audio_level = 0.35
 
+        language = get_language_setting()
         return {
             "online": bool(self._server is not None),
             "status": status,
             "mic_enabled": microphone_enabled if running else False,
             "last_response": str(state.last_response or ""),
             "audio_level": round(audio_level, 3),
+            "language": language,
+            "settings": {"language": language},
         }
+
+    @staticmethod
+    def api_settings_payload(ok: bool = True, **extra: Any) -> dict[str, Any]:
+        payload = {
+            "ok": ok,
+            "settings": {"language": get_language_setting()},
+            "languages": list(JARVIS_LANGUAGE_OPTIONS),
+        }
+        payload.update(extra)
+        return payload
 
     @staticmethod
     def _api_status(state: Any) -> str:
@@ -1239,6 +1267,29 @@ class HUDWebBridge:
         if path == "/api/shutdown":
             self.request_shutdown()
             return {"ok": True}
+
+        if path == "/api/settings":
+            if not isinstance(payload, dict):
+                return self.api_settings_payload(False, error="Expected a settings object.")
+            language = str(payload.get("language", "")).strip().lower()
+            if language not in JARVIS_LANGUAGE_OPTIONS:
+                return self.api_settings_payload(
+                    False,
+                    error=(
+                        "Unsupported language. Choose one of: "
+                        + ", ".join(JARVIS_LANGUAGE_OPTIONS)
+                    ),
+                )
+            runtime = {}
+            try:
+                from voice.agent import set_language_setting as apply_language_setting
+
+                runtime = apply_language_setting(language)
+            except Exception:
+                # Keep settings usable while the Live agent is offline or not
+                # imported yet; its next connection reads the persisted value.
+                set_language_setting(language)
+            return self.api_settings_payload(runtime=runtime)
 
         try:
             from voice.agent import (

@@ -34,6 +34,7 @@ temp/
 .cache/
 .spotify_cache
 data/
+tests/
 voice/cache/
 ai/memory.db
 data/settings/

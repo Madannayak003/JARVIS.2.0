@@ -3,6 +3,8 @@
 # * ===========================
 
 import json
+import os
+import tempfile
 from pathlib import Path
 
 from config.environment import get_env
@@ -21,6 +23,7 @@ _ASSISTANT_SETTINGS_FILE = (
 # are normalized at the settings boundary so older installations remain safe.
 AI_PROVIDER_OPTIONS = ("GEMINI",)
 HUD_MODE_OPTIONS = ("ultron", "apex")
+JARVIS_LANGUAGE_OPTIONS = ("auto", "english", "kannada", "hindi", "telugu", "tamil")
 
 # Gemini Live is the primary conversational runtime.  Keep this identifier
 # authoritative and deliberately non-overridable: changing the main Live
@@ -71,9 +74,47 @@ def _read_persisted_settings() -> dict:
 
 def _write_persisted_settings(settings: dict) -> None:
     _ASSISTANT_SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with _ASSISTANT_SETTINGS_FILE.open("w", encoding="utf-8") as file:
-        json.dump(settings, file, indent=2)
-        file.write("\n")
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=_ASSISTANT_SETTINGS_FILE.parent,
+            prefix=f"{_ASSISTANT_SETTINGS_FILE.stem}.",
+            suffix=".tmp",
+            delete=False,
+        ) as file:
+            temporary_path = Path(file.name)
+            json.dump(settings, file, indent=2)
+            file.write("\n")
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary_path, _ASSISTANT_SETTINGS_FILE)
+    finally:
+        if temporary_path is not None and temporary_path.exists():
+            try:
+                temporary_path.unlink()
+            except OSError:
+                pass
+
+
+def get_language_setting() -> str:
+    """Return the native island language lock, defaulting to auto-detect."""
+
+    value = str(_read_persisted_settings().get("language", "auto")).strip().lower()
+    return value if value in JARVIS_LANGUAGE_OPTIONS else "auto"
+
+
+def set_language_setting(language: str) -> str:
+    """Persist one supported language without discarding other settings."""
+
+    normalized = str(language).strip().lower()
+    if normalized not in JARVIS_LANGUAGE_OPTIONS:
+        raise ValueError(f"Unsupported JARVIS language: {language}")
+    settings = _read_persisted_settings()
+    settings["language"] = normalized
+    _write_persisted_settings(settings)
+    return normalized
 
 
 def get_last_active_hud() -> str:
